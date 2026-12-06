@@ -1,0 +1,29 @@
+% Figure 1: set view of two binary objects
+\begin{tikzpicture}[font=\small]
+  \def\rad{1.55}
+  \draw[rounded corners=5pt, thick] (-4.3,-2.35) rectangle (4.3,2.35);
+  \node[anchor=south east, font=\footnotesize] at (4.25,-2.3) {all $p$ attributes};
+  % circles
+  \fill[blue!14]   (-0.8,0) circle (\rad);
+  \fill[orange!22] ( 0.8,0) circle (\rad);
+  \begin{scope}
+    \clip (-0.8,0) circle (\rad);
+    \fill[green!35!black!35] (0.8,0) circle (\rad);
+  \end{scope}
+  \draw[thick, blue!60!black]   (-0.8,0) circle (\rad);
+  \draw[thick, orange!80!black] ( 0.8,0) circle (\rad);
+  % set names
+  \node[blue!60!black,  font=\small\bfseries] at (-2.35,1.85) {$A$};
+  \node[orange!80!black,font=\small\bfseries] at ( 2.35,1.85) {$B$};
+  \node[blue!60!black,  font=\scriptsize, align=center] at (-3.15,1.15) {present in\\ object $i$};
+  \node[orange!80!black,font=\scriptsize, align=center] at ( 3.15,1.15) {present in\\ object $j$};
+  % regions
+  \node[font=\large] at (0,0.15) {$q$};   \node[font=\scriptsize] at (0,-0.35) {both};
+  \node[font=\large] at (-1.55,0.15) {$r$}; \node[font=\scriptsize] at (-1.55,-0.35) {only $i$};
+  \node[font=\large] at ( 1.55,0.15) {$s$}; \node[font=\scriptsize] at ( 1.55,-0.35) {only $j$};
+  \node[font=\large, gray!60!black] at (-3.5,-1.05) {$t$};
+  \node[font=\scriptsize, gray!60!black, align=left] at (-3.0,-1.75) {neither\\[-1pt](ignored by\\[-1pt]asym./Jaccard)};
+  % formulas
+  \node[font=\footnotesize, align=center] at (0,-3.0)
+     {$q=|A\cap B|,\quad r=|A\setminus B|,\quad s=|B\setminus A|,\quad t=p-|A\cup B|$};
+\end{tikzpicture}

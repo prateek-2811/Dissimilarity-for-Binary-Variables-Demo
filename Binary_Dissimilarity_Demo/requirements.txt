@@ -1,0 +1,4 @@
+matplotlib>=3.5
+numpy>=1.21
+# optional: only used by `python dissimilarity.py` to cross-check the formulas
+scipy>=1.7

@@ -1,0 +1,32 @@
+% Figure 3: flow chart of the procedure
+\tikzset{
+  >=Stealth,
+  term/.style={draw, rounded corners=8pt, fill=gray!12, minimum height=7mm, align=center, font=\footnotesize},
+  proc/.style={draw, rectangle, fill=blue!7, minimum height=7mm, align=center, font=\footnotesize, inner sep=3pt},
+  dec/.style={draw, diamond, aspect=2.4, fill=yellow!15, align=center, font=\footnotesize, inner sep=1pt},
+  cls q/.style={proc, fill=green!18, minimum width=15mm}, cls r/.style={proc, fill=blue!15, minimum width=15mm},
+  cls s/.style={proc, fill=orange!22, minimum width=15mm}, cls t/.style={proc, fill=gray!20, minimum width=15mm},
+}
+\begin{tikzpicture}
+  \node[term] (in)   at (0,0)    {Input: $x,y\in\{0,1\}^p$ and the chosen measure};
+  \node[proc] (init) at (0,-1.2) {$q\leftarrow 0,\ r\leftarrow 0,\ s\leftarrow 0,\ t\leftarrow 0,\ k\leftarrow 1$};
+  \node[dec]  (loop) at (0,-2.6) {$k\le p$ ?};
+  \node[dec]  (dec)  at (0,-4.4) {$(x_k,y_k)$ ?};
+  \node[cls q] (nq) at (-4.5,-6.1) {$(1,1)$\\ $q\leftarrow q{+}1$};
+  \node[cls r] (nr) at (-1.5,-6.1) {$(1,0)$\\ $r\leftarrow r{+}1$};
+  \node[cls s] (ns) at ( 1.5,-6.1) {$(0,1)$\\ $s\leftarrow s{+}1$};
+  \node[cls t] (nt) at ( 4.5,-6.1) {$(0,0)$\\ $t\leftarrow t{+}1$};
+  \node[proc] (out) at (0,-8.6) {compute $d$ from $q,r,s,t$ (Eqs.~\ref{eq:sym}--\ref{eq:jacc})};
+  \node[term] (ret) at (0,-9.8) {Return $d\in[0,1]$};
+  \draw[->] (in) -- (init);
+  \draw[->] (init) -- (loop);
+  \draw[->] (loop) -- node[right, font=\scriptsize] {yes} (dec);
+  \foreach \n in {nq,nr,ns,nt}{ \draw[->] (dec.south) -- ++(0,-2.5mm) -| (\n.north); }
+  % merge + loop-back
+  \foreach \n in {nq,nr,ns,nt}{ \draw (\n.south) -- (\n.south |- 0,-7.2); }
+  \draw (-6.3,-7.2) -- (4.5,-7.2);
+  \draw[->] (-6.3,-7.2) -- (-6.3,-2.6) -- node[above, font=\scriptsize] {$k\leftarrow k{+}1$} (loop.west);
+  % exit of the loop
+  \draw[->] (loop.east) -- node[above, font=\scriptsize] {no ($k>p$)} (6.5,-2.6) -- (6.5,-8.6) -- (out.east);
+  \draw[->] (out) -- (ret);
+\end{tikzpicture}

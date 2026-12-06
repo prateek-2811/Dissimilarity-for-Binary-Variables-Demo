@@ -1,0 +1,33 @@
+% Figure 2: which cells of the 2x2 table are used by each measure
+\tikzset{
+  cnum/.style={fill=red!30,  draw=red!70!black,  very thick, minimum size=9mm, inner sep=0pt},
+  cden/.style={fill=blue!13, draw=blue!55!black, thick,      minimum size=9mm, inner sep=0pt},
+  coff/.style={fill=gray!10, draw=gray!70, dashed, minimum size=9mm, inner sep=0pt, text=gray!70},
+}
+\newcommand{\minigrid}[6]{% q-style, r-style, s-style, t-style, title, formula
+  \begin{scope}
+    \node[#1] at (0,0)    {$q$}; \node[#2] at (1,0)   {$r$};
+    \node[#3] at (0,-1)   {$s$}; \node[#4] at (1,-1)  {$t$};
+    \node[font=\scriptsize] at (0,0.7) {$j{=}1$}; \node[font=\scriptsize] at (1,0.7) {$j{=}0$};
+    \node[font=\scriptsize, anchor=east] at (-0.6,0)  {$i{=}1$};
+    \node[font=\scriptsize, anchor=east] at (-0.6,-1) {$i{=}0$};
+    \node[font=\small\bfseries] at (0.5,1.35) {#5};
+    \node[font=\footnotesize, align=center] at (0.5,-2.0) {#6};
+  \end{scope}}
+\begin{tikzpicture}
+  \begin{scope}[shift={(0,0)}]
+    \minigrid{cden}{cnum}{cnum}{cden}{Symmetric}{$\dfrac{r+s}{q+r+s+t}$}
+  \end{scope}
+  \begin{scope}[shift={(5,0)}]
+    \minigrid{cden}{cnum}{cnum}{coff}{Asymmetric}{$\dfrac{r+s}{q+r+s}$}
+  \end{scope}
+  \begin{scope}[shift={(10,0)}]
+    \minigrid{cnum}{cden}{cden}{coff}{Jaccard $J$}{$\dfrac{q}{q+r+s}$}
+  \end{scope}
+  % legend
+  \begin{scope}[shift={(1.3,-3.35)}, font=\scriptsize]
+    \node[cnum, minimum size=4mm] at (0,0) {}; \node[anchor=west] at (0.3,0) {numerator};
+    \node[cden, minimum size=4mm] at (2.6,0) {}; \node[anchor=west] at (2.9,0) {counted in denominator};
+    \node[coff, minimum size=4mm] at (6.9,0) {}; \node[anchor=west] at (7.2,0) {not used};
+  \end{scope}
+\end{tikzpicture}

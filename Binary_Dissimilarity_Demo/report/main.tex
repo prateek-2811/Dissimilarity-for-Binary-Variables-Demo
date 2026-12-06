@@ -1,0 +1,507 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------
+%  Packages
+% ------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=2.4cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric}
+\usepackage{caption,subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=blue!50!black]{hyperref}
+
+% ------------------------------------------------------------------
+%  >>> EDIT THESE FIELDS (everything else fills itself in) <<<
+% ------------------------------------------------------------------
+\newcommand{\StudentName}{Your Full Name}
+\newcommand{\SAPID}{5900XXXXX}
+\newcommand{\Batch}{BXX}
+\newcommand{\SubmitDate}{October 2026}
+\newcommand{\RepoURL}{\url{https://github.com/YOUR-USERNAME/binary-dissimilarity-demo}}
+\newcommand{\DemoURL}{\url{https://YOUR-USERNAME.github.io/binary-dissimilarity-demo/}}
+\newcommand{\AIShare}{\underline{\hspace{1cm}}}   % e.g. 60  (fill in honestly)
+% ------------------------------------------------------------------
+
+\newcommand{\TopicLong}{Dissimilarity for Binary Variables:\\[2pt] Symmetric, Asymmetric and Jaccard}
+\newcommand{\TopicShort}{Dissimilarity for Binary Variables}
+\newcommand{\TopicFull}{Dissimilarity for Binary Variables: Symmetric, Asymmetric and Jaccard}
+
+\newcommand{\dsym}{d_{\mathrm{sym}}}
+\newcommand{\dasym}{d_{\mathrm{asym}}}
+\newcommand{\dJ}{d_{J}}
+
+\Urlmuskip=0mu plus 1mu\emergencystretch=2em
+\hypersetup{pdftitle={\TopicFull},pdfauthor={\StudentName}}
+
+% page style: running header like the template
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\TopicShort}
+\fancyhead[R]{\StudentName\ (\SAPID)}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=3pt}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{gray!10},
+  frame=single, rulecolor=\color{gray!60},
+  columns=fullflexible, keepspaces=true, breaklines=true,
+  commentstyle=\itshape\color{gray!60!black},
+  captionpos=t, xleftmargin=2pt, xrightmargin=2pt
+}
+
+\newtcolorbox{keyidea}{colback=gray!7,colframe=gray!55,boxrule=0.5pt,arc=2pt,
+  left=5pt,right=5pt,top=3pt,bottom=3pt}
+
+% ==================================================================
+\begin{document}
+
+% ---------------------------- Title page --------------------------
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\vspace*{1.2cm}
+{\large\bfseries UPES, Dehradun\par}
+\vspace{2pt}
+{\small School of Computer Science $\cdot$ Artificial Intelligence Cluster\par}
+\vspace{2.2cm}
+{\LARGE\bfseries \TopicLong\par}
+\vspace{0.8cm}
+{\large Mid-Semester Assignment Report\par}
+\vspace{1.6cm}
+\begin{tabular}{r l}
+  \textbf{Course:}       & Applied Machine Learning (CSAI2017P)\\
+  \textbf{Student:}      & \StudentName\\
+  \textbf{SAP ID:}       & \SAPID\\
+  \textbf{Batch:}        & \Batch\\
+  \textbf{Semester:}     & III (Aug--Dec 2026)\\
+  \textbf{Submitted to:} & Kunwar Siddharth, Assistant Professor\\
+  \textbf{Date:}         & \SubmitDate
+\end{tabular}
+\vfill
+{\small\itshape Topic allotted: \TopicFull\par}
+\end{titlepage}
+
+% ---------------------------- Abstract ----------------------------
+\section*{Abstract}
+Many data sets consist of binary variables: a customer bought an item or did not, a patient tested positive or negative, a species is present at a site or absent. Distances designed for numeric data do not suit such variables, so dissimilarity must be built from simple counts. This report studies the three standard measures: the \emph{symmetric} binary dissimilarity (the fraction of attributes on which two objects disagree), the \emph{asymmetric} dissimilarity, which ignores attributes where both objects are~0, and the \emph{Jaccard} coefficient, which equals $1$ minus the asymmetric dissimilarity. All three come from one $2\times2$ table of counts $q,r,s,t$. We give the intuition, formulas, a proof that the symmetric value is the asymmetric one rescaled by $(p-t)/p$, a fully worked example and a complexity analysis. An interactive step-by-step animation (HTML/JavaScript, plus a matplotlib version) makes the ideas visible. The key result: adding $90$ items that nobody bought lowered the symmetric value from $0.20$ to $0.02$, while the asymmetric and Jaccard values stayed at $0.50$.
+
+\tableofcontents
+\newpage
+
+% ================================================================
+\section{Introduction}
+A \emph{binary variable} (or attribute) takes only two values, usually written $0$ and $1$. Examples are ``has fever'' (yes/no), ``item is in the basket'' (yes/no) or ``word occurs in the document'' (yes/no). When every object in a data set (a patient, a customer, a document) is described by $p$ such variables, we often want to know \emph{how different two objects are}. This number is needed by clustering methods (hierarchical clustering, $k$-medoids, DBSCAN), by nearest-neighbour classifiers, and by recommender systems, all of which can work directly from a dissimilarity matrix.
+
+Distances for numeric data do not fit binary data well, because the two values $0$ and $1$ are labels and not quantities, and because the two labels do not always carry the same amount of information. Following Han, Kamber and Pei~\cite{han}, binary variables are therefore split into two kinds:
+\begin{itemize}
+  \item \textbf{Symmetric}: both outcomes are equally valuable and equally likely, e.g.\ \emph{gender} (male/female). Agreeing on $0$ is as informative as agreeing on $1$.
+  \item \textbf{Asymmetric}: one outcome (conventionally coded $1$) is rare or important, e.g.\ \emph{HIV test positive}. Two people who are both negative have not shown that they are alike; two who are both positive have.
+\end{itemize}
+
+\textbf{Real-life example.} Two shoppers visit a supermarket that sells $10{,}000$ products and each buys about ten of them. If we counted every product that neither bought as an agreement, the two shoppers would look almost identical to one another \emph{and} to every other shopper, which is useless for a recommender system. We need a measure that looks only at what the shoppers actually bought. This is exactly the motivation of the asymmetric and Jaccard measures.
+
+% ================================================================
+\section{Intuition and Core Idea}
+Think of each object as the \emph{set of attributes that are present} (the positions with a~$1$). Objects~$i$ and~$j$ then give two sets $A$ and $B$ drawn inside a universe of $p$ attributes, as in Figure~\ref{fig:venn}. Every attribute falls in exactly one of four regions: in both sets ($q$), only in $A$ ($r$), only in $B$ ($s$) or in neither ($t$).
+
+\begin{figure}[htbp]
+\centering
+\input{figures/fig_venn.tex}
+\caption{Set view of two binary objects. Counting $q,r,s,t$ is all that is needed; the three measures differ only in how they treat the grey region $t$.}
+\label{fig:venn}
+\end{figure}
+
+The measures answer two different questions:
+\begin{itemize}
+  \item \textbf{Symmetric}: ``On what fraction of \emph{all} attributes do the two objects disagree?'' Joint absences count as agreement.
+  \item \textbf{Asymmetric / Jaccard}: ``Among the attributes that \emph{at least one} object has, on what fraction do they disagree?'' Joint absences are ignored. Equivalently, Jaccard asks ``how much do the two sets overlap relative to their union?''
+\end{itemize}
+
+\begin{keyidea}
+\textbf{Key idea:} Reduce two binary vectors to four counts $q,r,s,t$. Use all four (symmetric) when $0$ and $1$ are equally informative; leave out $t$ (asymmetric / Jaccard) when a shared $0$ tells us nothing. The size of $t$ can be huge, which is why the choice matters.
+\end{keyidea}
+
+% ================================================================
+\section{Mathematical Formulation}
+Let $\mathbf{x}=(x_1,\dots,x_p)$ and $\mathbf{y}=(y_1,\dots,y_p)$ be two objects with $x_k,y_k\in\{0,1\}$. Define the four counts
+\begin{equation}
+\begin{aligned}
+q&=\bigl|\{k: x_k=1,\,y_k=1\}\bigr|, & r&=\bigl|\{k: x_k=1,\,y_k=0\}\bigr|,\\
+s&=\bigl|\{k: x_k=0,\,y_k=1\}\bigr|, & t&=\bigl|\{k: x_k=0,\,y_k=0\}\bigr|,
+\end{aligned}
+\qquad q+r+s+t=p.
+\label{eq:counts}
+\end{equation}
+Figure~\ref{fig:cells} shows which of these counts each measure uses.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.97\linewidth}{!}{\input{figures/fig_cells.tex}}
+\caption{The $2\times2$ contingency table of two objects $i,j$ and the cells used by each measure. The symmetric measure divides by all four cells; the asymmetric and Jaccard measures drop the cell $t$.}
+\label{fig:cells}
+\end{figure}
+
+\paragraph{Symmetric binary dissimilarity.}
+\begin{equation}
+\dsym(\mathbf{x},\mathbf{y})=\frac{r+s}{q+r+s+t}=\frac{r+s}{p}.
+\label{eq:sym}
+\end{equation}
+Since $r+s=\sum_{k=1}^{p}|x_k-y_k|$ is the Hamming distance, $\dsym$ is the Hamming distance divided by~$p$. Its similarity counterpart is the \emph{simple matching coefficient} $\mathrm{SMC}=(q+t)/p=1-\dsym$~\cite{sokal}.
+
+\paragraph{Asymmetric binary dissimilarity.}
+\begin{equation}
+\dasym(\mathbf{x},\mathbf{y})=\frac{r+s}{q+r+s}.
+\label{eq:asym}
+\end{equation}
+
+\paragraph{Jaccard coefficient.} The similarity and the corresponding distance are
+\begin{equation}
+J(\mathbf{x},\mathbf{y})=\frac{q}{q+r+s},\qquad \dJ(\mathbf{x},\mathbf{y})=1-J(\mathbf{x},\mathbf{y})=\frac{r+s}{q+r+s}=\dasym(\mathbf{x},\mathbf{y}).
+\label{eq:jacc}
+\end{equation}
+In set language, with $A=\{k:x_k=1\}$ and $B=\{k:y_k=1\}$, we have $J=|A\cap B|/|A\cup B|$~\cite{jaccard}. So the asymmetric dissimilarity and the Jaccard distance are the same number, seen from two angles.
+
+\paragraph{Convention.} If $q+r+s=0$ (both objects are all zeros) then \eqref{eq:asym} and \eqref{eq:jacc} are $0/0$. We use $\dasym=0$ and $J=1$ (the two objects are identical).
+
+\paragraph{Relation between the two dissimilarities.}
+\begin{equation}
+\dsym=\dasym\cdot\frac{p-t}{p}\ \le\ \dasym .
+\label{eq:rel}
+\end{equation}
+\emph{Proof.} $p-t=q+r+s$, so $\dasym\cdot\frac{p-t}{p}=\frac{r+s}{q+r+s}\cdot\frac{q+r+s}{p}=\frac{r+s}{p}=\dsym$. Equality holds iff $t=0$. As $t\to\infty$ with $q,r,s$ fixed, $\dsym\to0$ while $\dasym$ does not change; this is the effect shown in Figure~\ref{fig:teffect}. \hfill$\square$
+
+\paragraph{Properties.} Both $\dsym$ and $\dasym$ lie in $[0,1]$, are symmetric in their arguments, and satisfy $d(\mathbf{x},\mathbf{x})=0$. They are also true metrics. For $\dsym$ this follows from $|x_k-z_k|\le|x_k-y_k|+|y_k-z_k|$ for every $k$; summing over $k$ and dividing by $p$ gives the triangle inequality. For the Jaccard distance the triangle inequality is a classical result (see Kosub~\cite{kosub}). Hence both can be used safely inside algorithms that assume a metric.
+
+\paragraph{Mixed binary attributes (Gower).} If an object has $p_s$ symmetric and $p_a$ asymmetric binary attributes, Gower's general coefficient~\cite{gower} combines them in one formula,
+\begin{equation}
+d(\mathbf{x},\mathbf{y})=\frac{\sum_{k}\delta_k\,|x_k-y_k|}{\sum_{k}\delta_k},\qquad
+\delta_k=\begin{cases}0 & \text{attribute $k$ asymmetric and } x_k=y_k=0,\\ 1 & \text{otherwise.}\end{cases}
+\label{eq:gower}
+\end{equation}
+With all $\delta_k=1$ this is \eqref{eq:sym}; with $\delta_k=0$ on joint absences it is \eqref{eq:asym}.
+
+% ================================================================
+\section{Algorithm / Procedure}
+\textbf{Input:} two binary vectors $\mathbf{x},\mathbf{y}$ of length $p$ and the choice of measure (symmetric, asymmetric or Jaccard).\\
+\textbf{Output:} a dissimilarity $d\in[0,1]$.
+
+\begin{enumerate}
+  \item Set $q=r=s=t=0$.
+  \item For each attribute $k=1,\dots,p$, look at the pair $(x_k,y_k)$ and increase exactly one counter: $(1,1)\to q$, $(1,0)\to r$, $(0,1)\to s$, $(0,0)\to t$.
+  \item Compute $d$ from \eqref{eq:sym}, \eqref{eq:asym} or \eqref{eq:jacc}, applying the convention for $q+r+s=0$.
+  \item Return $d$. For a data set of $n$ objects, repeat for all $n(n-1)/2$ pairs and fill both halves of the $n\times n$ dissimilarity matrix (it is symmetric with zero diagonal).
+\end{enumerate}
+The flow of the procedure is drawn in Figure~\ref{fig:flow} and written as pseudocode in Listing~\ref{lst:pseudo}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.9\linewidth}{!}{\input{figures/fig_flow.tex}}
+\caption{Flow chart of the procedure: one pass over the $p$ attributes fills the four counters; the final formula decides which counters are used.}
+\label{fig:flow}
+\end{figure}
+
+\begin{lstlisting}[float=tbp,caption={Pseudocode for the three measures.},label={lst:pseudo}]
+Input : binary vectors x[1..p], y[1..p]; mode in {SYM, ASYM, JACCARD}
+Output: dissimilarity d in [0, 1]
+
+q = r = s = t = 0
+for k = 1 to p:
+    if   x[k] == 1 and y[k] == 1: q = q + 1
+    elif x[k] == 1 and y[k] == 0: r = r + 1
+    elif x[k] == 0 and y[k] == 1: s = s + 1
+    else:                         t = t + 1
+if mode == SYM:      d = (r + s) / (q + r + s + t)
+elif mode == ASYM:   d = (r + s) / (q + r + s)    # 0 if q+r+s == 0
+else:                d = 1 - q / (q + r + s)      # same value as ASYM
+return d
+\end{lstlisting}
+
+% ================================================================
+\section{Worked Example (Step by Step)}
+\subsection*{Part A: two shoppers, ten products}
+Ten products are tracked. Shopper $A$ bought Bread, Milk and Butter; shopper $B$ bought Bread, Butter and Rice (coded $1$ = bought).
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l*{10}{c}}
+\toprule
+ & Bread & Milk & Eggs & Butter & Rice & Tea & Soap & Sugar & Salt & Oil\\
+\midrule
+$\mathbf{x}$ (A) & 1&1&0&1&0&0&0&0&0&0\\
+$\mathbf{y}$ (B) & 1&0&0&1&1&0&0&0&0&0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Table~\ref{tab:trace} follows the procedure of Section~4 one attribute at a time.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{c l c c l}
+\toprule
+Step & Input / Activity & Result & $(q,r,s,t)$ & What happened\\
+\midrule
+1  & Bread: $x_1{=}1,\ y_1{=}1$  & $q$ & $(1,0,0,0)$ & both bought bread\\
+2  & Milk: $x_2{=}1,\ y_2{=}0$   & $r$ & $(1,1,0,0)$ & only $A$ bought milk\\
+3  & Eggs: $x_3{=}0,\ y_3{=}0$   & $t$ & $(1,1,0,1)$ & neither bought eggs\\
+4  & Butter: $x_4{=}1,\ y_4{=}1$ & $q$ & $(2,1,0,1)$ & both bought butter\\
+5  & Rice: $x_5{=}0,\ y_5{=}1$   & $s$ & $(2,1,1,1)$ & only $B$ bought rice\\
+6  & Tea: $0,\ 0$   & $t$ & $(2,1,1,2)$ & neither\\
+7  & Soap: $0,\ 0$  & $t$ & $(2,1,1,3)$ & neither\\
+8  & Sugar: $0,\ 0$ & $t$ & $(2,1,1,4)$ & neither\\
+9  & Salt: $0,\ 0$  & $t$ & $(2,1,1,5)$ & neither\\
+10 & Oil: $0,\ 0$   & $t$ & $(2,1,1,6)$ & neither\\
+\bottomrule
+\end{tabular}
+\caption{Step-by-step trace of the worked example (shoppers $A$ and $B$).}
+\label{tab:trace}
+\end{table}
+
+After step 10: $q=2,\ r=1,\ s=1,\ t=6$ and $q+r+s+t=10=p$ (check). Now apply the formulas:
+\begin{align*}
+\dsym &= \frac{r+s}{q+r+s+t}=\frac{1+1}{2+1+1+6}=\frac{2}{10}=0.20,\\[2pt]
+\dasym &= \frac{r+s}{q+r+s}=\frac{1+1}{2+1+1}=\frac{2}{4}=0.50,\\[2pt]
+J &= \frac{q}{q+r+s}=\frac{2}{4}=0.50,\qquad \dJ=1-J=0.50.
+\end{align*}
+The symmetric value also equals $1-\mathrm{SMC}=1-\tfrac{q+t}{p}=1-0.8$. The relation \eqref{eq:rel} checks out: $0.50\cdot\frac{10-6}{10}=0.20$.
+
+\paragraph{Why the choice matters.} The symmetric measure says the shoppers are $80\%$ alike, but most of that agreement ($t=6$ items) is that neither bought something. The asymmetric measure says that of the $4$ products bought by at least one of them, they agree on only $2$.
+
+\subsection*{Part B: the same shoppers in a bigger shop}
+Add $90$ more products that neither shopper bought. Then $q=2,r=1,s=1$ are unchanged, but $t=96$ and $p=100$:
+\[
+\dsym=\frac{2}{100}=0.02,\qquad \dasym=\frac{2}{4}=0.50 .
+\]
+Figure~\ref{fig:teffect} plots this effect for all values of $t$: the symmetric dissimilarity collapses towards $0$ while the asymmetric one does not move.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{figures/fig_t_effect.pdf}
+\caption{Effect of adding attributes that both objects lack, for fixed $q=2$, $r=1$, $s=1$. The points $t=6$ and $t=96$ are the two cases of Parts~A and~B.}
+\label{fig:teffect}
+\end{figure}
+
+\subsection*{Part C: three patients (dissimilarity matrix)}
+The classical example of Han, Kamber and Pei~\cite{han} describes three patients by six asymmetric binary attributes (Y or P $\to1$, N $\to0$).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{l*{6}{c}}
+\toprule
+Patient & Fever & Cough & Test-1 & Test-2 & Test-3 & Test-4\\
+\midrule
+Jack & 1 & 0 & 1 & 0 & 0 & 0\\
+Mary & 1 & 0 & 1 & 0 & 1 & 0\\
+Jim  & 1 & 1 & 0 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\caption{Patient records (asymmetric binary attributes).}
+\label{tab:patients}
+\end{table}
+
+Counting attribute by attribute for each pair gives Table~\ref{tab:pairs}; for Jack--Mary, for instance, Fever and Test-1 are shared ($q=2$), Test-3 is only Mary's ($s=1$), and Cough, Test-2, Test-4 are $0$ for both ($t=3$).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{l cccc ccc}
+\toprule
+Pair & $q$ & $r$ & $s$ & $t$ & $\dsym$ & $\dasym=\dJ$ & $J$\\
+\midrule
+Jack--Mary & 2 & 0 & 1 & 3 & $1/6=0.167$ & $1/3=0.333$ & $0.667$\\
+Jack--Jim  & 1 & 1 & 1 & 3 & $2/6=0.333$ & $2/3=0.667$ & $0.333$\\
+Mary--Jim  & 1 & 2 & 1 & 2 & $3/6=0.500$ & $3/4=0.750$ & $0.250$\\
+\bottomrule
+\end{tabular}
+\caption{Counts and the three measures for every pair of patients.}
+\label{tab:pairs}
+\end{table}
+
+Figure~\ref{fig:matrices} shows the two resulting dissimilarity matrices. Jack and Mary are the closest pair and Mary and Jim the farthest under both measures; a hierarchical clustering would therefore merge Jack and Mary first. The asymmetric values ($0.33,0.67,0.75$) are all larger than the symmetric ones, as predicted by \eqref{eq:rel}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/fig_patient_matrices.pdf}
+\caption{Dissimilarity matrices for the three patients under the symmetric (left) and asymmetric/Jaccard (right) measures. Colour encodes the value.}
+\label{fig:matrices}
+\end{figure}
+
+\paragraph{Mixed attributes.} If \emph{Gender} (Jack = M, Mary = F, Jim = M) is added as a symmetric attribute, Gower's formula \eqref{eq:gower} gives $d(\text{Jack,Mary})=\frac{1+1}{1+3}=0.50$, $d(\text{Jack,Jim})=\frac{0+2}{1+3}=0.50$ and $d(\text{Mary,Jim})=\frac{1+3}{1+4}=0.80$: the gender attribute always counts in the denominator, whereas the six asymmetric ones count only when at least one patient has a $1$.
+
+\paragraph{Final result.} $\dsym=0.20$, $\dasym=\dJ=0.50$, $J=0.50$ for the shoppers; $0.33,\,0.67,\,0.75$ (asymmetric) for the patient pairs. All values were re-computed by the code in the repository (\texttt{python dissimilarity.py}), which also checks the formulas against SciPy's~\cite{scipy} \texttt{hamming} and \texttt{jaccard} on 2000 random pairs, and the animation of Section~\ref{sec:anim} reproduces the same counts.
+
+% ================================================================
+\section{Animation / Software Demonstration}
+\label{sec:anim}
+\textbf{Tool used:} (1) an interactive web page written in HTML5, CSS and plain JavaScript (no libraries, works offline), and (2) a Python~3 + Matplotlib~\cite{mpl} script (\texttt{FuncAnimation}) that exports a GIF or opens a live window.\\
+\textbf{Code repository:} \RepoURL\\
+\textbf{Live demo:} \DemoURL\\
+\textbf{What the viewer sees:} the data table with the two chosen objects highlighted; a purple outline moves across the attributes one at a time; below the rows each examined attribute is labelled $q$, $r$, $s$ or $t$; the $2\times2$ counter table updates (and flashes) after every step; a sentence explains the current step; and the three formulas are filled in with the running numbers and drawn as bars. Figure~\ref{fig:shots1} shows the interface and Figure~\ref{fig:shots2} the final state.\\
+\textbf{What can be changed:} every 0/1 cell (click to toggle); the objects $A$ and $B$; the highlighted measure (symmetric, asymmetric, Jaccard); the number of hidden attributes where both objects are $0$ (slider $0$--$200$, to reproduce Part~B); the speed; objects and attributes can be added or removed; five example data sets (the two used in the report, a ``hidden zeros'' demo, random data and a blank table). A live dissimilarity matrix is shown and clicking one of its cells selects that pair. The Python version accepts \texttt{--a}, \texttt{--b}, \texttt{--extra} and \texttt{--preset}.\\
+\textbf{How to run:} open \texttt{index.html} in any browser for the web version (keys: arrow keys step, Space plays/pauses); for the Python version install the two packages and run the scripts of Listing~\ref{lst:run}.
+
+\begin{lstlisting}[caption={Commands to run the demonstrations (from the repository folder).},label={lst:run}]
+# Web version: just open the file (or serve it locally)
+open index.html                  # double-click it, or:
+python -m http.server            # then browse to http://localhost:8000
+
+# Python version
+pip install matplotlib numpy
+python animation.py                                   # writes demo.gif
+python animation.py --show                            # live window + slider
+python animation.py --preset patients --a Jack --b Jim
+python animation.py --a 1,1,0,1,0,0 --b 1,0,0,1,1,0 --extra 40
+python dissimilarity.py                               # re-checks all numbers
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python,caption={Core idea of the demonstration (Python; the web page uses the same logic).},label={lst:core}]
+def contingency(x, y):
+    q = r = s = t = 0
+    for xk, yk in zip(x, y):
+        if xk and yk:   q += 1      # both present
+        elif xk:        r += 1      # only x present
+        elif yk:        s += 1      # only y present
+        else:           t += 1      # both absent
+    return q, r, s, t
+
+def asymmetric(x, y):
+    q, r, s, t = contingency(x, y)
+    return (r + s) / (q + r + s) if q + r + s else 0.0
+\end{lstlisting}
+
+\begin{lstlisting}[language=Java,caption={The same step in the JavaScript demo (classification of one attribute and the three measures).},label={lst:js}]
+function classify(x, y) {            // -> 'q' | 'r' | 's' | 't'
+  if (x === 1 && y === 1) return "q";
+  if (x === 1 && y === 0) return "r";
+  if (x === 0 && y === 1) return "s";
+  return "t";
+}
+function measures(c) {
+  const num = c.r + c.s, den3 = c.q + c.r + c.s, den4 = den3 + c.t;
+  return { sym: den4 ? num / den4 : 0, asym: den3 ? num / den3 : 0,
+           jacc: den3 ? c.q / den3 : 1 };
+}
+\end{lstlisting}
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}[t]{0.86\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/frame1_start.png}
+  \caption{Frame 1: start. Data, controls and empty counters before any step.}
+\end{subfigure}\\[8pt]
+\begin{subfigure}[t]{0.86\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/frame2_midscan.png}
+  \caption{Frame 2: after five attributes. Rice was classified $s$ (only $B$ bought it) and the counters read $q{=}2,r{=}1,s{=}1,t{=}1$.}
+\end{subfigure}
+\caption{Key frames 1 and 2 of the animation (web version).}
+\label{fig:shots1}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}[t]{0.78\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/frame3_finished.png}
+  \caption{Frame 3: scan finished. $q{=}2,r{=}1,s{=}1,t{=}6$; $\dsym=0.200$, $\dasym=\dJ=0.500$, as in Table~\ref{tab:trace}.}
+\end{subfigure}\\[8pt]
+\begin{subfigure}[t]{0.78\linewidth}
+  \centering\includegraphics[width=\linewidth]{figures/frame4_hidden_zeros.png}
+  \caption{Frame 4: 90 hidden attributes where both are $0$ ($t{=}96$). The symmetric value collapses to $0.020$ and the matrix turns pale, whereas the asymmetric value stays $0.500$ (Part~B).}
+\end{subfigure}
+\caption{Key frames 3 and 4 of the animation (web version).}
+\label{fig:shots2}
+\end{figure}
+
+% ================================================================
+\section{Analysis}
+\subsection*{Time Complexity}
+One pair of objects needs a single pass over the $p$ attributes with $O(1)$ work per attribute, so the cost is $\Theta(p)$. A full dissimilarity matrix for $n$ objects needs $\binom{n}{2}$ pairs, i.e.\ $O(n^2p)$ time. If the vectors are packed into machine words of $w$ bits, the counts follow from bitwise operations and population counts: $q=\mathrm{popcount}(\mathbf{x}\wedge\mathbf{y})$, $r=\mathrm{popcount}(\mathbf{x}\wedge\neg\mathbf{y})$, $s=\mathrm{popcount}(\neg\mathbf{x}\wedge\mathbf{y})$ and $t=p-q-r-s$, which reduces the cost per pair to $O(p/w)$. For sparse data (e.g.\ shopping baskets with $p=10^4$ items but about $10$ ones each) storing only the indices of the ones and merging the two sorted lists costs $O(|A|+|B|)$, independent of~$p$.
+
+\subsection*{Space Complexity}
+Computing one pair needs $O(1)$ extra memory (four counters). The data take $O(np)$ bits (dense) or $O(\text{number of ones})$ (sparse), and the matrix takes $O(n^2)$ numbers, or $n(n-1)/2$ if only one triangle is stored. The worst case is a large $n$: for $n=10^6$ objects there are about $5\times10^{11}$ pairs, so the exact matrix is infeasible, and approximate schemes such as MinHash estimate the Jaccard similarity from $k$ hash values per object with error about $1/\sqrt{k}$~\cite{broder}.
+
+\subsection*{Why the Method Works}
+\begin{itemize}
+  \item $\dsym$ is the probability that a randomly chosen attribute has different values in the two objects, i.e.\ a normalised Hamming distance. It is a metric (Section~3), so it behaves like a distance.
+  \item $\dasym=\dJ$ is the same probability but when the attribute is chosen uniformly from the attributes that \emph{at least one} object has ($q+r+s$ of them). Joint absences cannot enter, so they cannot create false similarity. It is again a metric~\cite{kosub}.
+  \item By \eqref{eq:rel}, $\dsym=\dasym\,(p-t)/p$: the symmetric measure is the asymmetric one shrunk by the fraction of attributes that at least one object has.
+  \item The two measures can even \emph{rank pairs differently}. With $p=10$: pair~1 with $(q,r,s,t)=(1,1,0,8)$ has $\dsym=0.10$ but $\dasym=0.50$, and pair~2 with $(4,2,1,3)$ has $\dsym=0.30$ but $\dasym\approx0.43$. The symmetric measure calls pair~1 the closer one; the asymmetric measure calls pair~2 closer. Choosing the right measure is therefore a modelling decision, not a detail.
+\end{itemize}
+
+\subsection*{Strengths and limitations}
+\textbf{Strengths:} simple and cheap to compute; values are in $[0,1]$ and easy to interpret; both are metrics; they work with sparse data; they plug directly into clustering and $k$-NN through a precomputed matrix. \textbf{Limitations:} all attributes have equal weight; only presence/absence is used (no counts, ratings or magnitudes); the result depends on which value is coded $1$ for asymmetric attributes; the asymmetric measure is undefined for two all-zero objects (a convention is needed); and Jaccard punishes subset relations, e.g.\ if $A\subset B$ with $|B|=10|A|$ then $J=0.1$ even though $B$ contains everything in $A$ (for containment, other measures such as the overlap coefficient are better).
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{2.6cm} p{5.6cm} p{5.6cm}}
+\toprule
+Criterion & Asymmetric / Jaccard & Symmetric (simple matching)\\
+\midrule
+Main goal & Compare only the attributes that are present in at least one object & Compare agreement on all attributes, present or absent\\
+Formula & $\dfrac{r+s}{q+r+s}$ \quad ($J=\dfrac{q}{q+r+s}$) & $\dfrac{r+s}{q+r+s+t}$ \quad ($\mathrm{SMC}=\dfrac{q+t}{p}$)\\
+Complexity & $\Theta(p)$ per pair; $O(|A|{+}|B|)$ if sparse & $\Theta(p)$ per pair; $O(p/w)$ bit-packed\\
+Strength & Not fooled by a huge number of joint absences; natural for rare events & Uses all information when 0 and 1 are equally meaningful\\
+Limitation & Undefined for two all-zero objects; ignores shared absences even when they matter & Dominated by $t$ when most attributes are $0$ (e.g.\ $0.02$ vs $0.50$ in Part~B)\\
+Typical data & Baskets, symptoms/tests, species presence, text terms & Gender, yes/no survey answers, balanced flags\\
+\bottomrule
+\end{tabular}
+\caption{Comparison of the asymmetric/Jaccard measure with the symmetric (simple matching) measure.}
+\label{tab:compare}
+\end{table}
+
+% ================================================================
+\section{Applications}
+\begin{enumerate}
+  \item \textbf{Market-basket analysis and recommender systems.} A basket or a user's history is a set of items; Jaccard similarity between users or between items finds ``people who bought similar things'' without being swamped by the thousands of items nobody bought.
+  \item \textbf{Near-duplicate detection and plagiarism checking.} Documents are turned into sets of word shingles and compared with the Jaccard coefficient; MinHash makes this scalable to the web~\cite{broder}.
+  \item \textbf{Medical records and diagnosis.} Symptoms and test results are asymmetric binary attributes (a positive result is informative, a negative one much less). The patient example of Section~5 is of this type and is used to group similar patients.
+  \item \textbf{Ecology and bioinformatics.} Jaccard introduced his coefficient to compare the species found at different sites~\cite{jaccard}; the same idea compares gene presence/absence across genomes, where two organisms both \emph{lacking} a gene says little.
+  \item \textbf{Evaluating machine-learning models.} The Intersection-over-Union (IoU) score used for image segmentation and object detection is exactly the Jaccard index of the predicted and true pixel sets.
+  \item \textbf{Clustering and classification.} Hierarchical clustering, $k$-medoids and DBSCAN, as well as $k$-NN, accept a precomputed dissimilarity matrix such as the ones in Figure~\ref{fig:matrices}.
+\end{enumerate}
+
+% ================================================================
+\section{Conclusion}
+Binary variables are summarised for a pair of objects by four counts $q,r,s,t$. The symmetric dissimilarity $(r+s)/(q+r+s+t)$ treats a shared $0$ as agreement, while the asymmetric dissimilarity $(r+s)/(q+r+s)$, equal to $1-J$ for the Jaccard coefficient, ignores it. The two are linked by $\dsym=\dasym\,(p-t)/p$, so they coincide only when $t=0$, and they can even order pairs differently. The worked examples showed the practical consequence: with $90$ extra products that nobody bought, the symmetric value dropped from $0.20$ to $0.02$ while the asymmetric/Jaccard value stayed at $0.50$. Writing the animation made the role of each count concrete, and implementing the formulas twice (Python and JavaScript) and checking them against SciPy gave confidence in the numbers. The main lesson is that the choice between the measures is a statement about the data: use the symmetric one only when $0$ and $1$ are equally informative.
+
+\section*{Declaration of AI Tool Use}
+Complete this section honestly according to how the final report was prepared.\\[2pt]
+\textbf{Tools used:} Claude (Anthropic), a large language model assistant.\\
+\textbf{What for:} drafting and structuring the report text and LaTeX, writing and testing the Python/JavaScript animation code, and generating the figures.\\
+\textbf{Approximate share of AI-generated content:} \AIShare\ \%\\[2pt]
+I confirm that this report and the animation are my own individual work.\\[10pt]
+Signature: \underline{\hspace{4cm}}\hfill Date: \underline{\hspace{3cm}}
+
+% ================================================================
+\begin{thebibliography}{9}
+\bibitem{course} Course notes and classroom discussion, Applied Machine Learning (CSAI2017P), UPES.
+\bibitem{han} J.~Han, M.~Kamber and J.~Pei, \emph{Data Mining: Concepts and Techniques}, 3rd ed., Morgan Kaufmann, 2012, Section 2.4.3 (Proximity measures for binary attributes).
+\bibitem{jaccard} P.~Jaccard, ``\'Etude comparative de la distribution florale dans une portion des Alpes et des Jura,'' \emph{Bulletin de la Soci\'et\'e Vaudoise des Sciences Naturelles}, 37:547--579, 1901.
+\bibitem{sokal} R.~R.~Sokal and C.~D.~Michener, ``A statistical method for evaluating systematic relationships,'' \emph{University of Kansas Science Bulletin}, 38:1409--1438, 1958.
+\bibitem{gower} J.~C.~Gower, ``A general coefficient of similarity and some of its properties,'' \emph{Biometrics}, 27(4):857--871, 1971.
+\bibitem{kosub} S.~Kosub, ``A note on the triangle inequality for the Jaccard distance,'' \emph{Pattern Recognition Letters}, 120:36--38, 2019.
+\bibitem{broder} A.~Z.~Broder, ``On the resemblance and containment of documents,'' in \emph{Proc.\ Compression and Complexity of Sequences (SEQUENCES)}, IEEE, 1997, pp.~21--29.
+\bibitem{scipy} P.~Virtanen et al., ``SciPy 1.0: fundamental algorithms for scientific computing in Python,'' \emph{Nature Methods}, 17:261--272, 2020.
+\bibitem{mpl} J.~D.~Hunter, ``Matplotlib: a 2D graphics environment,'' \emph{Computing in Science \& Engineering}, 9(3):90--95, 2007.
+\end{thebibliography}
+
+\end{document}

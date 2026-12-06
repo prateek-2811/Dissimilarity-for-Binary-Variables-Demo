@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Dissimilarity Explorer – Symmetric, Asymmetric &amp; Jaccard</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1d2433; --muted:#667085; --line:#dfe3ec;
+    --A:#2563eb; --Abg:#dbe7ff; --B:#ea7a0c; --Bbg:#ffe8cf;
+    --q:#15803d; --qbg:#d9f4e2; --r:#2563eb; --rbg:#dbe7ff; --s:#ea7a0c; --sbg:#ffe8cf;
+    --t:#6b7280; --tbg:#e8eaee; --accent:#7c3aed; --one:#1d2433; --onefg:#fff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#12151c; --card:#1a1f2b; --ink:#e8ebf2; --muted:#9aa4b8; --line:#2c3446;
+      --Abg:#1e3a6e; --Bbg:#6b3a0c; --qbg:#14452a; --rbg:#1e3a6e; --sbg:#6b3a0c; --tbg:#2c3240;
+      --A:#7ba5ff; --B:#ffa94d; --q:#5ee08a; --r:#7ba5ff; --s:#ffa94d; --t:#aab2c0;
+      --accent:#b794ff; --one:#e8ebf2; --onefg:#12151c;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{padding:18px 24px 6px}
+  h1{margin:0;font-size:22px}
+  header p{margin:4px 0 0;color:var(--muted)}
+  main{padding:12px 24px 40px;display:grid;gap:16px;max-width:1280px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end}
+  .controls label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
+  select,input[type=range],button{font:inherit}
+  select{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+  button{padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);
+         color:var(--ink);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button:disabled{opacity:.45;cursor:default}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:16px}
+  @media (max-width:900px){.layout{grid-template-columns:1fr}}
+  .gridwrap{overflow-x:auto}
+  table.data{border-collapse:separate;border-spacing:2px;margin:0}
+  table.data th{font-weight:600;font-size:12px;color:var(--muted);padding:2px 4px;white-space:nowrap}
+  table.data th.rowname,table.data td.rowname{text-align:left;padding-right:8px;font-weight:600;white-space:nowrap}
+  table.data th.col{min-width:36px;text-align:center;font-size:11px}
+  table.data th.col.current{color:var(--accent);text-decoration:underline}
+  td.cell{padding:0}
+  td.cell button{width:36px;height:32px;padding:0;font-weight:700;border-radius:6px;
+                 border:2px solid transparent;background:var(--tbg);color:var(--muted)}
+  td.cell button.one{background:var(--one);color:var(--onefg)}
+  tr.isA td.rowname{color:var(--A)} tr.isB td.rowname{color:var(--B)}
+  tr.isA td.cell button{border-color:var(--A)} tr.isB td.cell button{border-color:var(--B)}
+  td.cell.scanned{opacity:1} td.cell.pending{opacity:.55}
+  td.cell.current button{box-shadow:0 0 0 3px var(--accent)}
+  tr.cls td.rowname{font-weight:500;color:var(--muted);font-size:12px}
+  .badge{display:inline-block;width:36px;height:26px;line-height:26px;text-align:center;border-radius:6px;
+         font-weight:700;font-size:13px}
+  .badge.q{background:var(--qbg);color:var(--q)} .badge.r{background:var(--rbg);color:var(--r)}
+  .badge.s{background:var(--sbg);color:var(--s)} .badge.t{background:var(--tbg);color:var(--t)}
+  .badge.none{color:var(--muted)}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  table.cm{border-collapse:separate;border-spacing:6px;margin:0 auto}
+  table.cm th{font-size:12px;color:var(--muted);font-weight:600;padding:2px 6px}
+  table.cm td{width:96px;height:80px;text-align:center;border-radius:10px;position:relative}
+  table.cm td .nm{position:absolute;top:6px;left:9px;font-weight:700;font-size:15px}
+  table.cm td .val{font-size:30px;font-weight:700}
+  table.cm td .sub{font-size:11px;display:block;margin-top:-2px}
+  td.q{background:var(--qbg);color:var(--q)} td.r{background:var(--rbg);color:var(--r)}
+  td.s{background:var(--sbg);color:var(--s)} td.t{background:var(--tbg);color:var(--t)}
+  @keyframes flash{0%{transform:scale(1)}30%{transform:scale(1.14);box-shadow:0 0 0 4px var(--accent)}100%{transform:scale(1)}}
+  td.flash{animation:flash .6s ease}
+  .progress{height:8px;background:var(--tbg);border-radius:6px;overflow:hidden;margin:10px 0 2px}
+  .progress div{height:100%;background:var(--accent);transition:width .25s}
+  #explain{min-height:74px;font-size:15px}
+  #explain .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-weight:700}
+  .formula{padding:8px 0;border-bottom:1px dashed var(--line)}
+  .formula:last-child{border-bottom:none}
+  .formula.sel{background:linear-gradient(90deg,rgba(124,58,237,.12),transparent);border-radius:6px;padding-left:6px}
+  .formula .name{font-weight:700}
+  .formula .eq{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;margin-top:2px}
+  .bar{height:10px;background:var(--tbg);border-radius:6px;margin-top:5px;overflow:hidden}
+  .bar div{height:100%;background:var(--accent);transition:width .35s}
+  .big{font-weight:700;color:var(--accent)}
+  .note{color:var(--muted);font-size:12px}
+  table.mx{border-collapse:separate;border-spacing:3px}
+  table.mx th{font-size:11px;color:var(--muted);padding:3px 4px;font-weight:600}
+  table.mx td{width:52px;height:38px;text-align:center;border-radius:6px;font-weight:600;cursor:pointer;
+              border:2px solid transparent;color:#1d2433}
+  table.mx td.sel{border-color:var(--accent)}
+  table.mx td.diag{cursor:default;opacity:.55}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Dissimilarity for Binary Variables – step-by-step explorer</h1>
+  <p>Symmetric · Asymmetric · Jaccard. Click any 0/1 cell to edit the data, pick two objects, then step through the attributes.</p>
+</header>
+
+<main>
+  <section class="card" aria-label="Controls">
+    <div class="controls">
+      <label>Example data
+        <select id="preset"></select>
+      </label>
+      <label>Object <b style="color:var(--A)">A</b>
+        <select id="selA"></select>
+      </label>
+      <label>Object <b style="color:var(--B)">B</b>
+        <select id="selB"></select>
+      </label>
+      <label>Highlighted measure
+        <select id="selM">
+          <option value="symmetric">Symmetric  d = (r+s)/(q+r+s+t)</option>
+          <option value="asymmetric">Asymmetric d = (r+s)/(q+r+s)</option>
+          <option value="jaccard">Jaccard distance 1 − q/(q+r+s)</option>
+        </select>
+      </label>
+      <label>Extra attributes where both = 0 (hidden): <b id="extraVal">0</b>
+        <input type="range" id="extra" min="0" max="200" value="0" step="1">
+      </label>
+      <label>Speed
+        <input type="range" id="speed" min="1" max="10" value="5">
+      </label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnReset">⏮ Reset</button>
+      <button id="btnPrev">◀ Prev</button>
+      <button id="btnPlay" class="primary">▶ Play</button>
+      <button id="btnNext">Next ▶</button>
+      <button id="btnEnd">⏭ Finish</button>
+      <span style="width:14px"></span>
+      <button id="btnAddObj">+ object</button>
+      <button id="btnDelObj">− object</button>
+      <button id="btnAddAttr">+ attribute</button>
+      <button id="btnDelAttr">− attribute</button>
+      <span class="note">Keys: <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Space</kbd> play/pause</span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section class="card" aria-label="Data and scan">
+      <h2>1 · Data table and attribute-by-attribute scan</h2>
+      <div class="gridwrap" id="grid"></div>
+      <div class="progress"><div id="prog" style="width:0"></div></div>
+      <div class="note" id="progText"></div>
+      <div class="legend" style="margin-top:10px">
+        <span><i class="badge q">q</i> both 1</span>
+        <span><i class="badge r">r</i> A=1, B=0</span>
+        <span><i class="badge s">s</i> A=0, B=1</span>
+        <span><i class="badge t">t</i> both 0</span>
+      </div>
+      <div class="hint">Row colours: <b style="color:var(--A)">blue = A</b>, <b style="color:var(--B)">orange = B</b>.
+        The purple outline marks the attribute being examined now.</div>
+    </section>
+
+    <section class="card" aria-label="Contingency table">
+      <h2>2 · Contingency counts for A vs B</h2>
+      <div id="cm"></div>
+      <div id="explain" aria-live="polite" style="margin-top:10px"></div>
+    </section>
+  </div>
+
+  <div class="layout">
+    <section class="card" aria-label="Formulas">
+      <h2>3 · Plug the counts into the formulas</h2>
+      <div id="formulas"></div>
+    </section>
+
+    <section class="card" aria-label="Dissimilarity matrix">
+      <h2>4 · Dissimilarity matrix (highlighted measure, all objects)</h2>
+      <div class="gridwrap" id="matrix"></div>
+      <div class="hint">Computed from the full data (including hidden attributes). Click a cell to compare that pair.</div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ===================================================================
+   Binary dissimilarity explorer – plain JavaScript, no dependencies.
+   =================================================================== */
+
+// ---------- presets --------------------------------------------------
+const PRODUCTS = ["Bread","Milk","Eggs","Butter","Rice","Tea","Soap","Sugar","Salt","Oil"];
+const PRESETS = {
+  basket: {
+    label: "Shopping baskets (report example A)",
+    names: ["Customer A","Customer B","Customer C"],
+    attrs: PRODUCTS,
+    data: [[1,1,0,1,0,0,0,0,0,0],
+           [1,0,0,1,1,0,0,0,0,0],
+           [0,1,1,0,0,1,0,0,1,0]],
+    a: 0, b: 1, measure: "asymmetric", extra: 0
+  },
+  patients: {
+    label: "Patient records (Han, Kamber & Pei)",
+    names: ["Jack","Mary","Jim"],
+    attrs: ["Fever","Cough","Test-1","Test-2","Test-3","Test-4"],
+    data: [[1,0,1,0,0,0],
+           [1,0,1,0,1,0],
+           [1,1,0,0,0,0]],
+    a: 0, b: 1, measure: "asymmetric", extra: 0
+  },
+  sparse: {
+    label: "Why symmetric fails: add hidden zeros",
+    names: ["Customer A","Customer B","Customer C"],
+    attrs: PRODUCTS,
+    data: [[1,1,0,1,0,0,0,0,0,0],
+           [1,0,0,1,1,0,0,0,0,0],
+           [0,0,0,0,0,0,0,0,0,1]],
+    a: 0, b: 1, measure: "symmetric", extra: 90
+  },
+  random: { label: "Random data (4 objects × 12 attributes)", random: true },
+  blank:  { label: "Blank 3 × 8 (draw your own)",
+    names: ["Obj 1","Obj 2","Obj 3"],
+    attrs: ["a1","a2","a3","a4","a5","a6","a7","a8"],
+    data: [[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]],
+    a: 0, b: 1, measure: "asymmetric", extra: 0 }
+};
+
+// ---------- state ----------------------------------------------------
+const st = { names:[], attrs:[], data:[], a:0, b:1, measure:"asymmetric",
+             step:0, extra:0, timer:null, lastInc:null };
+
+// ---------- core maths -----------------------------------------------
+function classify(x, y){            // -> 'q' | 'r' | 's' | 't'
+  if (x === 1 && y === 1) return "q";
+  if (x === 1 && y === 0) return "r";
+  if (x === 0 && y === 1) return "s";
+  return "t";
+}
+function countsFor(u, v, upTo, extra){
+  const c = {q:0, r:0, s:0, t:0};
+  for (let k = 0; k < upTo; k++) c[classify(u[k], v[k])]++;
+  c.t += extra;                      // hidden attributes where both objects are 0
+  return c;
+}
+function measures(c){
+  const num = c.r + c.s, den3 = c.q + c.r + c.s, den4 = den3 + c.t;
+  return {
+    sym:   den4 ? num / den4 : 0,
+    asym:  den3 ? num / den3 : 0,
+    jacc:  den3 ? c.q / den3 : 1,
+    undef: den3 === 0
+  };
+}
+function distanceFor(measure, u, v, extra){
+  const m = measures(countsFor(u, v, u.length, extra));
+  return measure === "symmetric" ? m.sym : measure === "asymmetric" ? m.asym : 1 - m.jacc;
+}
+
+// ---------- helpers --------------------------------------------------
+const $ = id => document.getElementById(id);
+const f3 = x => x.toFixed(3);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+const P = () => st.attrs.length;
+
+function loadPreset(key){
+  stop();
+  const p = PRESETS[key];
+  if (p.random){
+    const n = 4, m = 12;
+    st.names = Array.from({length:n}, (_, i) => "Obj " + (i + 1));
+    st.attrs = Array.from({length:m}, (_, i) => "a" + (i + 1));
+    st.data  = Array.from({length:n}, () => Array.from({length:m}, () => Math.random() < 0.3 ? 1 : 0));
+    st.a = 0; st.b = 1; st.measure = "asymmetric"; st.extra = 0;
+  } else {
+    st.names = p.names.slice(); st.attrs = p.attrs.slice();
+    st.data = p.data.map(r => r.slice());
+    st.a = p.a; st.b = p.b; st.measure = p.measure; st.extra = p.extra;
+  }
+  st.step = 0; st.lastInc = null;
+  $("extra").value = st.extra; $("selM").value = st.measure;
+  render();
+}
+
+// ---------- stepping -------------------------------------------------
+function gotoStep(n){
+  n = Math.max(0, Math.min(P(), n));
+  st.lastInc = (n === st.step + 1) ? classify(st.data[st.a][n-1], st.data[st.b][n-1]) : null;
+  st.step = n;
+  render();
+  if (st.step >= P()) stop();
+}
+function stop(){ if (st.timer){ clearInterval(st.timer); st.timer = null; } $("btnPlay").textContent = "▶ Play"; }
+function play(){
+  if (st.timer){ stop(); return; }
+  if (st.step >= P()) st.step = 0;
+  $("btnPlay").textContent = "⏸ Pause";
+  const delay = 1250 - Number($("speed").value) * 110;      // 1140 ms .. 150 ms
+  st.timer = setInterval(() => gotoStep(st.step + 1), delay);
+  gotoStep(st.step + 1);
+}
+
+// ---------- rendering ------------------------------------------------
+function renderControls(){
+  const opts = st.names.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join("");
+  $("selA").innerHTML = opts; $("selB").innerHTML = opts;
+  $("selA").value = st.a; $("selB").value = st.b;
+  $("selM").value = st.measure;
+  $("extraVal").textContent = st.extra;
+  $("btnPrev").disabled = st.step === 0;
+  $("btnNext").disabled = st.step >= P();
+  $("btnDelObj").disabled = st.names.length <= 2;
+  $("btnDelAttr").disabled = P() <= 2;
+}
+
+function renderGrid(){
+  const u = st.data[st.a], v = st.data[st.b];
+  let h = "<table class='data'><thead><tr><th></th>";
+  st.attrs.forEach((a, k) => {
+    h += `<th class='col${k === st.step - 1 ? " current" : ""}'>${esc(a)}</th>`;
+  });
+  h += "</tr></thead><tbody>";
+  st.data.forEach((row, i) => {
+    const cls = i === st.a ? "isA" : i === st.b ? "isB" : "";
+    const tag = i === st.a ? " [A]" : i === st.b ? " [B]" : "";
+    h += `<tr class='${cls}'><td class='rowname'>${esc(st.names[i])}${tag}</td>`;
+    row.forEach((val, k) => {
+      const state = k < st.step ? "scanned" : "pending";
+      const cur = k === st.step - 1 ? " current" : "";
+      const hl = (i === st.a || i === st.b) ? "" : "";
+      h += `<td class='cell ${state}${cur}${hl}'><button data-i='${i}' data-k='${k}' class='${val ? "one" : ""}' ` +
+           `title='Toggle ${esc(st.names[i])} / ${esc(st.attrs[k])}' aria-label='${esc(st.names[i])} ${esc(st.attrs[k])} = ${val}'>${val}</button></td>`;
+    });
+    h += "</tr>";
+  });
+  // classification row for the compared pair
+  h += "<tr class='cls'><td class='rowname'>A vs B →</td>";
+  for (let k = 0; k < P(); k++){
+    if (k < st.step){ const c = classify(u[k], v[k]); h += `<td class='cell'><span class='badge ${c}'>${c}</span></td>`; }
+    else h += "<td class='cell'><span class='badge none'>·</span></td>";
+  }
+  h += "</tr></tbody></table>";
+  $("grid").innerHTML = h;
+  $("grid").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    const i = +b.dataset.i, k = +b.dataset.k;
+    st.data[i][k] ^= 1; st.lastInc = null; render();
+  }));
+  $("prog").style.width = (P() ? 100 * st.step / P() : 0) + "%";
+  $("progText").textContent = `Attributes scanned: ${st.step} / ${P()}`;
+}
+
+function renderCM(){
+  const c = countsFor(st.data[st.a], st.data[st.b], st.step, st.extra);
+  const cell = (k, label, sub) => {
+    const flash = st.lastInc === k ? " flash" : "";
+    const val = (k === "t" && st.extra) ? `${c.t}` : c[k];
+    return `<td class='${k}${flash}'><span class='nm'>${k}</span><span class='val'>${val}</span><span class='sub'>${sub}</span></td>`;
+  };
+  $("cm").innerHTML =
+    `<table class='cm'><thead><tr><th></th><th style='color:var(--B)'>B = 1</th><th style='color:var(--B)'>B = 0</th></tr></thead><tbody>` +
+    `<tr><th style='color:var(--A)'>A = 1</th>${cell("q","","both present")}${cell("r","","only A")}</tr>` +
+    `<tr><th style='color:var(--A)'>A = 0</th>${cell("s","","only B")}${cell("t","", st.extra ? `incl. ${st.extra} hidden` : "both absent")}</tr>` +
+    `</tbody></table>`;
+}
+
+function renderExplain(){
+  const u = st.data[st.a], v = st.data[st.b], A = esc(st.names[st.a]), B = esc(st.names[st.b]);
+  const k = st.step - 1;
+  let h = "";
+  if (st.a === st.b){
+    h = "<b>A and B are the same object</b> – every present attribute lands in <i>q</i> and every absent one in <i>t</i>, so the dissimilarity is 0. Pick two different objects.";
+  } else if (st.step === 0){
+    h = `Comparing <b style='color:var(--A)'>${A}</b> with <b style='color:var(--B)'>${B}</b>. ` +
+        `Press <b>Next</b> (or Play) to examine one attribute at a time and update the counts <i>q, r, s, t</i>.` +
+        (st.extra ? ` <span class='note'>${st.extra} hidden attributes where both are 0 are already counted in <i>t</i>.</span>` : "");
+  } else {
+    const x = u[k], y = v[k], c = classify(x, y);
+    const text = {
+      q: "both have it → <b>q</b> += 1",
+      r: `only <b>${A}</b> has it → <b>r</b> += 1`,
+      s: `only <b>${B}</b> has it → <b>s</b> += 1`,
+      t: "neither has it → <b>t</b> += 1 <span class='note'>(asymmetric &amp; Jaccard ignore t)</span>"
+    }[c];
+    h = `<b>Attribute ${st.step}/${P()} – ${esc(st.attrs[k])}</b>: A = ${x}, B = ${y} → class <span class='tag' style='background:var(--${c}bg);color:var(--${c})'>${c}</span>: ${text}.`;
+    if (st.step === P()) h += "<br><b>Scan complete.</b> Now apply the formulas (panel 3).";
+  }
+  $("explain").innerHTML = h;
+}
+
+function fx(n, d){ return `${n}/${d}`; }
+function renderFormulas(){
+  const c = countsFor(st.data[st.a], st.data[st.b], st.step, st.extra);
+  const m = measures(c);
+  const num = c.r + c.s, den3 = c.q + c.r + c.s, den4 = den3 + c.t;
+  const partial = st.step < P() ? " <span class='note'>(running values – scan not finished)</span>" : "";
+  const row = (key, title, eq, val, extraHtml) =>
+    `<div class='formula ${st.measure === key ? "sel" : ""}'><div class='name'>${title}</div>` +
+    `<div class='eq'>${eq}</div><div class='eq'>= <span class='big'>${val}</span> ${extraHtml || ""}</div>` +
+    `<div class='bar'><div style='width:${Math.round(100 * (key === "jaccard" ? 1 - m.jacc : key === "symmetric" ? m.sym : m.asym))}%'></div></div></div>`;
+  const undef = m.undef ? " <span class='note'>(q+r+s = 0 → undefined; convention d = 0)</span>" : "";
+  $("formulas").innerHTML =
+    `<div class='note'>q = ${c.q}, r = ${c.r}, s = ${c.s}, t = ${c.t}, p = ${den4}${partial}</div>` +
+    row("symmetric", "Symmetric binary dissimilarity",
+        `d<sub>sym</sub> = (r + s) / (q + r + s + t) = (${c.r} + ${c.s}) / (${c.q} + ${c.r} + ${c.s} + ${c.t}) = ${fx(num, den4)}`, den4 ? f3(m.sym) : "0.000") +
+    row("asymmetric", "Asymmetric binary dissimilarity",
+        `d<sub>asym</sub> = (r + s) / (q + r + s) = (${c.r} + ${c.s}) / (${c.q} + ${c.r} + ${c.s}) = ${fx(num, den3)}`, f3(m.asym), undef) +
+    row("jaccard", "Jaccard coefficient and distance",
+        `J = q / (q + r + s) = ${fx(c.q, den3)} = ${f3(m.jacc)}<br>d<sub>J</sub> = 1 − J = 1 − ${f3(m.jacc)}`, f3(1 - m.jacc),
+        "<span class='note'>(equals d<sub>asym</sub>)</span>");
+}
+
+function colorFor(v){                // light yellow -> red
+  const h = 55 - 55 * v, l = 92 - 40 * v;
+  return `hsl(${h},90%,${l}%)`;
+}
+function renderMatrix(){
+  const n = st.names.length;
+  let h = "<table class='mx'><thead><tr><th></th>" + st.names.map(x => `<th>${esc(x)}</th>`).join("") + "</tr></thead><tbody>";
+  for (let i = 0; i < n; i++){
+    h += `<tr><th>${esc(st.names[i])}</th>`;
+    for (let j = 0; j < n; j++){
+      const d = i === j ? 0 : distanceFor(st.measure, st.data[i], st.data[j], st.extra);
+      const sel = (i === st.a && j === st.b) || (i === st.b && j === st.a);
+      h += `<td data-i='${i}' data-j='${j}' class='${sel ? "sel " : ""}${i === j ? "diag" : ""}' style='background:${colorFor(d)}'>${d.toFixed(2)}</td>`;
+    }
+    h += "</tr>";
+  }
+  h += "</tbody></table>";
+  $("matrix").innerHTML = h;
+  $("matrix").querySelectorAll("td[data-i]").forEach(td => td.addEventListener("click", () => {
+    const i = +td.dataset.i, j = +td.dataset.j;
+    if (i === j) return;
+    st.a = i; st.b = j; st.step = 0; st.lastInc = null; stop(); render();
+  }));
+}
+
+function render(){
+  renderControls(); renderGrid(); renderCM(); renderExplain(); renderFormulas(); renderMatrix();
+}
+
+// ---------- wiring ---------------------------------------------------
+$("preset").innerHTML = Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join("");
+$("preset").addEventListener("change", e => loadPreset(e.target.value));
+$("selA").addEventListener("change", e => { st.a = +e.target.value; st.step = 0; st.lastInc = null; stop(); render(); });
+$("selB").addEventListener("change", e => { st.b = +e.target.value; st.step = 0; st.lastInc = null; stop(); render(); });
+$("selM").addEventListener("change", e => { st.measure = e.target.value; render(); });
+$("extra").addEventListener("input", e => { st.extra = +e.target.value; st.lastInc = null; render(); });
+$("speed").addEventListener("input", () => { if (st.timer){ stop(); play(); } });
+$("btnReset").addEventListener("click", () => { stop(); st.step = 0; st.lastInc = null; render(); });
+$("btnPrev").addEventListener("click", () => { stop(); gotoStep(st.step - 1); });
+$("btnNext").addEventListener("click", () => { stop(); gotoStep(st.step + 1); });
+$("btnEnd").addEventListener("click", () => { stop(); st.step = P(); st.lastInc = null; render(); });
+$("btnPlay").addEventListener("click", play);
+$("btnAddObj").addEventListener("click", () => {
+  st.names.push("Obj " + (st.names.length + 1)); st.data.push(Array(P()).fill(0)); render();
+});
+$("btnDelObj").addEventListener("click", () => {
+  if (st.names.length <= 2) return;
+  st.names.pop(); st.data.pop();
+  st.a = Math.min(st.a, st.names.length - 1); st.b = Math.min(st.b, st.names.length - 1); render();
+});
+$("btnAddAttr").addEventListener("click", () => {
+  st.attrs.push("a" + (P() + 1)); st.data.forEach(r => r.push(0)); render();
+});
+$("btnDelAttr").addEventListener("click", () => {
+  if (P() <= 2) return;
+  st.attrs.pop(); st.data.forEach(r => r.pop()); st.step = Math.min(st.step, P()); render();
+});
+document.addEventListener("keydown", e => {
+  if (["SELECT", "INPUT"].includes(document.activeElement.tagName) && e.key !== " ") return;
+  if (e.key === "ArrowRight"){ stop(); gotoStep(st.step + 1); }
+  else if (e.key === "ArrowLeft"){ stop(); gotoStep(st.step - 1); }
+  else if (e.key === " " && document.activeElement.tagName !== "BUTTON" && document.activeElement.tagName !== "INPUT"){
+    e.preventDefault(); play();
+  }
+});
+
+loadPreset("basket");
+</script>
+</body>
+</html>
